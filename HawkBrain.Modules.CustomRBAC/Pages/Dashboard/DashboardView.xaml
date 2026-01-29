@@ -1,0 +1,797 @@
+﻿<UserControl
+    x:Class="HawkBrain.Modules.CustomRBAC.Pages.Dashboard.DashboardView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:behaviors="clr-namespace:HawkBrain.UI.Common.Behaviors;assembly=HawkBrain.UI.Common"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+    xmlns:local="clr-namespace:HawkBrain.Modules.CustomRBAC.Pages.Dashboard"
+    xmlns:logViewer="clr-namespace:HawkBrain.UI.Controls.UserControls.LogViewer;assembly=HawkBrain.UI.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+    xmlns:mvvm="http://prismlibrary.com/"
+    xmlns:paginationControl="clr-namespace:HawkBrain.UI.Controls.UserControls.Pagination;assembly=HawkBrain.UI.Controls"
+    d:DesignHeight="900"
+    d:DesignWidth="1200"
+    mvvm:ViewModelLocator.AutoWireViewModel="True"
+    Background="{DynamicResource MaterialDesignPaper}"
+    FontFamily="Microsoft YaHei UI"
+    mc:Ignorable="d">
+
+    <!--  快捷键绑定  -->
+    <UserControl.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
+        <KeyBinding Key="Enter" Command="{Binding RefreshCommand}" />
+    </UserControl.InputBindings>
+
+    <!--  资源字典：展示如何引入自定义主题和转换器  -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!--  HawkBrain UI 主题  -->
+                <ResourceDictionary Source="pack://application:,,,/HawkBrain.UI.Common;component/Themes/Generic.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/HawkBrain.UI.Controls;component/Themes/Generic.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!--  自定义状态样式：展示 DataTrigger 用法  -->
+            <Style x:Key="StatusTextStyle" TargetType="TextBlock">
+                <Setter Property="FontWeight" Value="Medium" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                        <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                        <Setter Property="Text" Value="已连接" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsConnected}" Value="False">
+                        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                        <Setter Property="Text" Value="未连接" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <!--  标题栏  -->
+            <RowDefinition Height="Auto" />
+            <!--  工具栏/筛选区  -->
+            <RowDefinition Height="*" />
+            <!--  主内容区  -->
+            <RowDefinition Height="Auto" />
+            <!--  分页区  -->
+        </Grid.RowDefinitions>
+
+        <!--  ========== 第1行：页面标题栏 ==========  -->
+        <StackPanel
+        Grid.Row="0"
+        Margin="0,0,0,12"
+        Orientation="Horizontal">
+            <!--  图标：使用 MaterialDesign PackIcon  -->
+            <md:PackIcon
+            Width="28"
+            Height="28"
+            Margin="0,0,12,0"
+            VerticalAlignment="Center"
+            Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
+            Kind="ViewDashboard" />
+
+            <!--  标题：使用 MaterialDesign 样式  -->
+            <TextBlock
+            VerticalAlignment="Center"
+            Style="{DynamicResource MaterialDesignHeadline5TextBlock}"
+            Text="{Binding Title}" />
+
+            <!--  状态指示器：展示 Converter 用法  -->
+            <Border
+            Margin="16,0,0,0"
+            Padding="8,4"
+            VerticalAlignment="Center"
+            Background="{Binding IsLoading, Converter={StaticResource BoolToActivityBrushConverter}}"
+            CornerRadius="4">
+                <TextBlock
+                FontSize="12"
+                Foreground="White"
+                Text="{Binding StatusText}" />
+            </Border>
+
+            <!--  开发模式标识  -->
+            <TextBlock
+            Margin="12,0,0,0"
+            VerticalAlignment="Center"
+            FontStyle="Italic"
+            Foreground="{StaticResource WarningBrush}"
+            Text="[开发中]"
+            Visibility="{Binding IsDevMode, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        </StackPanel>
+
+        <!--  ========== 第2行：工具栏/筛选区 ==========  -->
+        <md:Card
+        Grid.Row="1"
+        Margin="0,0,0,12"
+        Padding="12"
+        md:ElevationAssist.Elevation="Dp4">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!--  左侧：筛选条件  -->
+                <hc:UniformSpacingPanel
+                Grid.Column="0"
+                Orientation="Horizontal"
+                Spacing="12">
+                    <!--  搜索框：展示 MaterialDesign TextBox 附加属性  -->
+                    <TextBox
+                    Width="200"
+                    VerticalContentAlignment="Center"
+                    md:HintAssist.Hint="搜索关键字"
+                    md:HintAssist.IsFloating="False"
+                    md:TextFieldAssist.HasClearButton="True"
+                    md:TextFieldAssist.HasLeadingIcon="True"
+                    md:TextFieldAssist.LeadingIcon="Magnify"
+                    Style="{StaticResource BorderlessTextBoxStyle}"
+                    Text="{Binding SearchKeyword, UpdateSourceTrigger=PropertyChanged}" />
+
+                    <hc:Divider Orientation="Vertical" />
+
+                    <!--  日期选择器：展示 HandyControl 控件  -->
+                    <hc:DateTimePicker
+                    Width="140"
+                    hc:InfoElement.Placeholder="开始日期"
+                    SelectedDateTime="{Binding StartDate}" />
+
+                    <TextBlock VerticalAlignment="Center" Text="至" />
+
+                    <DatePicker
+                    Width="140"
+                    hc:InfoElement.Placeholder="结束日期"
+                    SelectedDate="{Binding EndDate}" />
+
+                    <hc:Divider Orientation="Vertical" />
+
+                    <!--  状态筛选：展示 ComboBox 绑定  -->
+                    <ComboBox
+                    Width="120"
+                    md:HintAssist.Hint="状态"
+                    DisplayMemberPath="DisplayName"
+                    ItemsSource="{Binding StatusOptions}"
+                    SelectedValue="{Binding SelectedStatus}"
+                    SelectedValuePath="Value"
+                    Style="{StaticResource HB.ComboBox.Primary}" />
+
+                    <hc:Divider Orientation="Vertical" />
+
+                    <!--  查询按钮  -->
+                    <Button
+                    Command="{Binding RefreshCommand}"
+                    IsDefault="True"
+                    Style="{StaticResource MaterialDesignOutlinedButton}">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon
+                            Margin="0,0,4,0"
+                            VerticalAlignment="Center"
+                            Kind="Magnify" />
+                            <TextBlock VerticalAlignment="Center" Text="查询" />
+                            <TextBlock
+                            Margin="4,0,0,0"
+                            VerticalAlignment="Center"
+                            FontSize="11"
+                            Foreground="{DynamicResource MaterialDesignBodyLight}"
+                            Text="(F5)" />
+                        </StackPanel>
+                    </Button>
+
+                    <!--  重置按钮  -->
+                    <Button
+                    Command="{Binding ResetFilterCommand}"
+                    Content="重置"
+                    IsCancel="True"
+                    Style="{StaticResource HB.Action.Secondary}" />
+                </hc:UniformSpacingPanel>
+
+                <!--  右侧：操作按钮  -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <!--  新增按钮：展示自定义对话框调用  -->
+                    <Button
+                    Margin="0,0,8,0"
+                    Command="{Binding OpenCustomDialogCommand}"
+                    Style="{StaticResource MaterialDesignRaisedDarkButton}">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon
+                            Margin="0,0,4,0"
+                            VerticalAlignment="Center"
+                            Kind="Plus" />
+                            <TextBlock Text="新增（Custom）" />
+                        </StackPanel>
+                    </Button>
+
+                    <!--  Chromeless 对话框示例  -->
+                    <Button
+                    Margin="0,0,8,0"
+                    Command="{Binding OpenChromelessDialogCommand}"
+                    Style="{StaticResource MaterialDesignFlatButton}">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon
+                            Margin="0,0,4,0"
+                            VerticalAlignment="Center"
+                            Kind="WindowMaximize" />
+                            <TextBlock Text="Chromeless" />
+                        </StackPanel>
+                    </Button>
+
+                    <!--  Input 对话框示例  -->
+                    <Button Command="{Binding OpenInputDialogCommand}" Style="{StaticResource ButtonBaseStyle}">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon
+                            Margin="0,0,4,0"
+                            VerticalAlignment="Center"
+                            Kind="FormTextbox" />
+                            <TextBlock Text="输入对话框" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </md:Card>
+
+        <!--  ========== 第3行：主内容区（TabControl） ==========  -->
+        <TabControl
+        Grid.Row="2"
+        Padding="0"
+        Style="{StaticResource TabControlSliding}">
+
+            <!--  Tab 1：数据表格示例  -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <md:PackIcon
+                        Width="20"
+                        Height="20"
+                        Margin="0,0,8,0"
+                        Kind="Table" />
+                        <TextBlock VerticalAlignment="Center" Text="数据表格" />
+                    </StackPanel>
+                </TabItem.Header>
+
+                <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!--  DataGrid：展示 HawkBrain 自定义样式  -->
+                    <DataGrid
+                    x:Name="SampleDataGrid"
+                    Grid.Row="0"
+                    d:ItemsSource="{d:SampleData ItemCount=10}"
+                    FrozenColumnCount="2"
+                    ItemsSource="{Binding SampleItems}"
+                    SelectedItem="{Binding SelectedItem}"
+                    Style="{StaticResource HB.CommonDataGridStyle}">
+
+                        <!--  右键菜单：展示 ContextMenu 绑定  -->
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem
+                                Command="{Binding EditItemCommand}"
+                                CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                Header="编辑"
+                                Icon="{md:PackIcon Kind=Pencil}" />
+                                <MenuItem
+                                Command="{Binding DeleteItemCommand}"
+                                CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                Header="删除"
+                                Icon="{md:PackIcon Kind=Delete}" />
+                                <Separator />
+                                <MenuItem
+                                Command="{Binding RefreshCommand}"
+                                Header="刷新"
+                                Icon="{md:PackIcon Kind=Refresh}" />
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+
+                        <DataGrid.Columns>
+                            <!--  操作列  -->
+                            <DataGridTemplateColumn Width="120" Header="操作">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <hc:UniformSpacingPanel Orientation="Horizontal" Spacing="4">
+                                            <Button
+                                            BorderThickness="0"
+                                            Command="{Binding DataContext.EditItemCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                            CommandParameter="{Binding}"
+                                            Content="{md:PackIcon Kind=Pencil}"
+                                            Foreground="{StaticResource PrimaryBrush}"
+                                            Style="{StaticResource ButtonDashed.Small}"
+                                            ToolTip="编辑" />
+                                            <Button
+                                            BorderThickness="0"
+                                            Command="{Binding DataContext.DeleteItemCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                            CommandParameter="{Binding}"
+                                            Content="{md:PackIcon Kind=Delete}"
+                                            Foreground="{StaticResource DangerBrush}"
+                                            Style="{StaticResource ButtonDashed.Small}"
+                                            ToolTip="删除" />
+                                        </hc:UniformSpacingPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!--  ID列  -->
+                            <DataGridTextColumn
+                            Width="80"
+                            Binding="{Binding Id}"
+                            Header="ID" />
+
+                            <!--  名称列  -->
+                            <DataGridTextColumn
+                            Width="150"
+                            Binding="{Binding Name}"
+                            Header="名称" />
+
+                            <!--  状态列：展示模板列和样式触发器  -->
+                            <DataGridTemplateColumn Width="100" Header="状态">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border
+                                        Padding="8,2"
+                                        HorizontalAlignment="Center"
+                                        Background="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
+                                        CornerRadius="4">
+                                            <TextBlock
+                                            FontSize="12"
+                                            Foreground="White"
+                                            Text="{Binding StatusText}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!--  创建时间列  -->
+                            <DataGridTextColumn
+                            Width="160"
+                            Binding="{Binding CreatedAt, StringFormat=yyyy-MM-dd HH:mm:ss}"
+                            Header="创建时间" />
+
+                            <!--  描述列  -->
+                            <DataGridTextColumn
+                            Width="*"
+                            Binding="{Binding Description}"
+                            Header="描述" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!--  空数据提示  -->
+                    <TextBlock
+                    Grid.Row="0"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    FontSize="14"
+                    FontStyle="Italic"
+                    Foreground="{DynamicResource MaterialDesignBodyLight}"
+                    Text="暂无数据，请点击查询或添加新记录">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasItems, ElementName=SampleDataGrid}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <!--  分页控件  -->
+                    <StackPanel
+                    Grid.Row="1"
+                    Margin="0,12,0,0"
+                    HorizontalAlignment="Right"
+                    Orientation="Horizontal">
+                        <paginationControl:PaginationControl
+                        FirstPageCommand="{Binding FirstPageCommand}"
+                        JumpToPageCommand="{Binding JumpToPageCommand}"
+                        LastPageCommand="{Binding LastPageCommand}"
+                        NextPageCommand="{Binding NextPageCommand}"
+                        PageSize="{Binding PageSize, Mode=TwoWay}"
+                        PreviousPageCommand="{Binding PreviousPageCommand}"
+                        TotalCount="{Binding TotalCount}"
+                        TotalPages="{Binding TotalPages}"
+                        PageIndex="{Binding PageIndex, Mode=TwoWay}" />
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <!--  Tab 2：事件演示  -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <md:PackIcon
+                        Width="20"
+                        Height="20"
+                        Margin="0,0,8,0"
+                        Kind="BellRing" />
+                        <TextBlock VerticalAlignment="Center" Text="事件演示" />
+                    </StackPanel>
+                </TabItem.Header>
+
+                <Grid Margin="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!--  左侧：发布事件  -->
+                    <md:Card
+                    Grid.Column="0"
+                    Margin="0,0,6,0"
+                    Padding="16">
+                        <StackPanel>
+                            <TextBlock
+                            Margin="0,0,0,16"
+                            FontWeight="Bold"
+                            Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                            Text="发布事件 (EventAggregator)" />
+
+                            <hc:Divider Margin="0,0,0,16" />
+
+                            <!--  发布用户登录事件  -->
+                            <Button
+                            Margin="0,0,0,8"
+                            HorizontalAlignment="Stretch"
+                            Command="{Binding PublishUserLoginEventCommand}"
+                            Content="发布 UserLoggedInEvent"
+                            Style="{StaticResource MaterialDesignOutlinedButton}" />
+
+                            <!--  发布模块生命周期事件  -->
+                            <Button
+                            Margin="0,0,0,8"
+                            HorizontalAlignment="Stretch"
+                            Command="{Binding PublishModuleLifecycleEventCommand}"
+                            Content="发布 ModuleLifecycleEvent"
+                            Style="{StaticResource MaterialDesignOutlinedButton}" />
+
+                            <!--  发布应用关闭事件  -->
+                            <Button
+                            Margin="0,0,0,8"
+                            HorizontalAlignment="Stretch"
+                            Command="{Binding PublishApplicationEventCommand}"
+                            Content="发布 ApplicationStartedEvent"
+                            Style="{StaticResource MaterialDesignOutlinedButton}" />
+
+                            <!--  自定义事件输入  -->
+                            <TextBox
+                            Margin="0,16,0,8"
+                            md:HintAssist.Hint="自定义消息内容"
+                            Style="{StaticResource MaterialDesignOutlinedTextBox}"
+                            Text="{Binding CustomEventMessage, UpdateSourceTrigger=PropertyChanged}" />
+
+                            <Button
+                            HorizontalAlignment="Stretch"
+                            Command="{Binding PublishCustomEventCommand}"
+                            Content="发布自定义事件"
+                            Style="{StaticResource MaterialDesignRaisedButton}" />
+                        </StackPanel>
+                    </md:Card>
+
+                    <!--  右侧：事件日志  -->
+                    <md:Card
+                    Grid.Column="1"
+                    Margin="6,0,0,0"
+                    Padding="16">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel
+                            Grid.Row="0"
+                            Margin="0,0,0,16"
+                            Orientation="Horizontal">
+                                <TextBlock
+                                VerticalAlignment="Center"
+                                FontWeight="Bold"
+                                Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                Text="事件日志" />
+                                <TextBlock
+                                Margin="8,0,0,0"
+                                VerticalAlignment="Center"
+                                Foreground="{DynamicResource MaterialDesignBodyLight}"
+                                Text="{Binding EventLogs.Count, StringFormat=({0} 条)}" />
+                            </StackPanel>
+
+                            <ListBox
+                            Grid.Row="1"
+                            behaviors:ListBoxAutoScrollBehavior.AutoScroll="True"
+                            behaviors:ListBoxSelectedItemsBehavior.BindableSelectedItems="{Binding EventLogs}"
+                            BorderThickness="1"
+                            ItemsSource="{Binding EventLogs}">
+
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="4" Orientation="Horizontal">
+                                            <TextBlock
+                                            Margin="0,0,8,0"
+                                            FontFamily="Consolas"
+                                            FontSize="11"
+                                            Foreground="{DynamicResource MaterialDesignBodyLight}"
+                                            Text="{Binding Timestamp, StringFormat=HH:mm:ss}" />
+                                            <TextBlock
+                                            FontWeight="Medium"
+                                            Foreground="{Binding Level, Converter={StaticResource LogLevelToBrushConverter}}"
+                                            Text="{Binding Message}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <Button
+                            Grid.Row="2"
+                            Margin="0,12,0,0"
+                            HorizontalAlignment="Right"
+                            Command="{Binding ClearEventLogsCommand}"
+                            Content="清空日志"
+                            Style="{StaticResource MaterialDesignFlatButton}" />
+                        </Grid>
+                    </md:Card>
+                </Grid>
+            </TabItem>
+
+            <!--  Tab 3：日志查看器  -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <md:PackIcon
+                        Width="20"
+                        Height="20"
+                        Margin="0,0,8,0"
+                        Kind="TextBoxSearch" />
+                        <TextBlock VerticalAlignment="Center" Text="日志查看器" />
+                    </StackPanel>
+                </TabItem.Header>
+
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock
+                    Grid.Row="0"
+                    Margin="0,0,0,12"
+                    FontStyle="Italic"
+                    Foreground="{DynamicResource MaterialDesignBodyLight}"
+                    Text="💡 LogViewerControl 支持 Auto 模式（自动订阅）和 Global 模式（手动注入）" />
+
+                    <!--  日志查看器控件：Auto 模式示例  -->
+                    <logViewer:LogViewerControl Grid.Row="1" Mode="Auto" />
+                </Grid>
+            </TabItem>
+
+            <!--  Tab 4：UI 组件展示  -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <md:PackIcon
+                        Width="20"
+                        Height="20"
+                        Margin="0,0,8,0"
+                        Kind="Palette" />
+                        <TextBlock VerticalAlignment="Center" Text="UI 组件" />
+                    </StackPanel>
+                </TabItem.Header>
+
+                <hc:ScrollViewer
+                Margin="12"
+                hc:ScrollViewerAttach.AutoHide="True"
+                VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <!--  笔刷展示  -->
+                        <md:Card Margin="0,0,0,12" Padding="16">
+                            <StackPanel>
+                                <TextBlock
+                                Margin="0,0,0,12"
+                                FontWeight="Bold"
+                                Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                Text="HawkBrain 自定义笔刷" />
+
+                                <WrapPanel>
+                                    <Border
+                                    Width="120"
+                                    Height="40"
+                                    Margin="0,0,8,8"
+                                    Background="{StaticResource HB.HawkBrainIridescentBrush}"
+                                    CornerRadius="4">
+                                        <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="10"
+                                        Foreground="White"
+                                        Text="IridescentBrush" />
+                                    </Border>
+
+                                    <Border
+                                    Width="120"
+                                    Height="40"
+                                    Margin="0,0,8,8"
+                                    Background="{StaticResource HB.SummarizeButtonBrush}"
+                                    CornerRadius="4">
+                                        <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="10"
+                                        Foreground="White"
+                                        Text="SummarizeButtonBrush" />
+                                    </Border>
+
+                                    <Border
+                                    Width="120"
+                                    Height="40"
+                                    Margin="0,0,8,8"
+                                    Background="{StaticResource PrimaryBrush}"
+                                    CornerRadius="4">
+                                        <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="10"
+                                        Foreground="White"
+                                        Text="PrimaryBrush" />
+                                    </Border>
+
+                                    <Border
+                                    Width="120"
+                                    Height="40"
+                                    Margin="0,0,8,8"
+                                    Background="{StaticResource SuccessBrush}"
+                                    CornerRadius="4">
+                                        <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="10"
+                                        Foreground="White"
+                                        Text="SuccessBrush" />
+                                    </Border>
+
+                                    <Border
+                                    Width="120"
+                                    Height="40"
+                                    Margin="0,0,8,8"
+                                    Background="{StaticResource WarningBrush}"
+                                    CornerRadius="4">
+                                        <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="10"
+                                        Foreground="White"
+                                        Text="WarningBrush" />
+                                    </Border>
+
+                                    <Border
+                                    Width="120"
+                                    Height="40"
+                                    Margin="0,0,8,8"
+                                    Background="{StaticResource DangerBrush}"
+                                    CornerRadius="4">
+                                        <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="10"
+                                        Foreground="White"
+                                        Text="DangerBrush" />
+                                    </Border>
+                                </WrapPanel>
+                            </StackPanel>
+                        </md:Card>
+
+                        <!--  通知服务展示  -->
+                        <md:Card Margin="0,0,0,12" Padding="16">
+                            <StackPanel>
+                                <TextBlock
+                                Margin="0,0,0,12"
+                                FontWeight="Bold"
+                                Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                Text="通知服务 (INotificationService)" />
+
+                                <WrapPanel>
+                                    <Button
+                                    Margin="0,0,8,8"
+                                    Command="{Binding ShowInfoNotificationCommand}"
+                                    Content="Info"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}" />
+                                    <Button
+                                    Margin="0,0,8,8"
+                                    Command="{Binding ShowSuccessNotificationCommand}"
+                                    Content="Success"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}" />
+                                    <Button
+                                    Margin="0,0,8,8"
+                                    Command="{Binding ShowWarningNotificationCommand}"
+                                    Content="Warning"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}" />
+                                    <Button
+                                    Margin="0,0,8,8"
+                                    Command="{Binding ShowErrorNotificationCommand}"
+                                    Content="Error"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </md:Card>
+
+                        <!--  常用 Converter 展示  -->
+                        <md:Card Padding="16">
+                            <StackPanel>
+                                <TextBlock
+                                Margin="0,0,0,12"
+                                FontWeight="Bold"
+                                Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                Text="常用 Converter 示例" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <CheckBox Content="BooleanToVisibilityConverter" IsChecked="{Binding ConverterDemoFlag}" />
+                                        <TextBlock
+                                        Margin="24,4,0,0"
+                                        Text="可见内容"
+                                        Visibility="{Binding ConverterDemoFlag, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                                        <CheckBox
+                                        Margin="0,12,0,0"
+                                        Content="InverseBooleanToVisibilityConverter"
+                                        IsChecked="{Binding ConverterDemoFlag}" />
+                                        <TextBlock
+                                        Margin="24,4,0,0"
+                                        Text="反向可见内容"
+                                        Visibility="{Binding ConverterDemoFlag, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="StringToPackIconConverter:" />
+                                        <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
+                                            <TextBox
+                                            Width="120"
+                                            md:HintAssist.Hint="输入图标名"
+                                            Text="{Binding IconName, UpdateSourceTrigger=PropertyChanged}" />
+                                            <md:PackIcon
+                                            Width="24"
+                                            Height="24"
+                                            Margin="8,0,0,0"
+                                            Kind="{Binding IconName, Converter={StaticResource StringToPackIconConverter}}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </md:Card>
+                    </StackPanel>
+                </hc:ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <!--  加载遮罩  -->
+        <Grid
+        Grid.RowSpan="4"
+        Background="#80000000"
+        Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ProgressBar
+                Width="60"
+                Height="60"
+                IsIndeterminate="True"
+                Style="{StaticResource MaterialDesignCircularProgressBar}" />
+                <TextBlock
+                Margin="0,16,0,0"
+                FontSize="14"
+                Foreground="White"
+                Text="加载中..." />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

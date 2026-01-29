@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--<Import Project="..\..\..\Module.Build.Props" />-->
+
+	<PropertyGroup>
+		<TargetFramework>net6.0-windows</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<UseWPF>true</UseWPF>
+		<Platforms>AnyCPU;x64</Platforms>
+		<PlatformTarget>x64</PlatformTarget>
+		<!--<RootNamespace>CustomRBAC</RootNamespace>
+		<AssemblyName>CustomRBAC</AssemblyName>-->
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- MVVM 和 Prism 框架 -->
+		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+		<PackageReference Include="Prism.Wpf" Version="8.1.97" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- HawkBrain 核心包（使用通配符自动获取最新版本）-->
+		<PackageReference Include="HawkBrain.Core.Abstractions" Version="2.0.*-*" />
+		<PackageReference Include="HawkBrain.Core.Infrastructure.Wpf" Version="2.0.*-*" />
+		<PackageReference Include="HawkBrain.UI.Common" Version="2.0.*-*" />
+		<PackageReference Include="HawkBrain.UI.Controls" Version="2.0.*-*" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Update="module.json">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+</Project>

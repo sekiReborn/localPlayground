@@ -1,0 +1,29 @@
+{
+  "moduleId": "CustomRBAC",
+  "displayName": "自定义RBAC",
+  "entryType": "HawkBrain.Modules.CustomRBAC.CustomRBACModule",
+  "version": "1.0.0",
+  "description": "自定义RBAC逻辑与UI",
+  "author": "JRS - 技术中心",
+  "priority": 50,
+  "loadMode": "Auto",
+  "dependencies": [],
+
+  "minShellVersion": "2.0.0.0",
+
+  "requiredLicenseTypes": [ "None" ],
+
+  "defaultConfig": {
+    "enableFeatureA": true,
+    "maxItems": 100
+  },
+
+  "requiredFeaturesAny": [],
+  "requiredFeaturesAll": [],
+
+  "permissionsDeclared": [],
+
+  "isolation": "AssemblyLoadContext",
+
+  "tags": [ "hawkbrain", "module", "template" ]
+}
